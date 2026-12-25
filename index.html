@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مصاريفي الشهرية — بالصوت</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script>
+    // Apply clean standalone light/dark theme tokens only when opened outside Antigravity (e.g. Chrome on Android)
+    (function () {
+      function ensureThemeTokens() {
+        var bg = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
+        if (bg) return;
+        var style = document.createElement('style');
+        style.id = 'standalone-theme-tokens';
+        style.textContent =
+          'html {' +
+          '  --background: #f5f7fb; --content: #eef2f7; --card: #ffffff; --card-border: #e5eaf1; --border: #d5dce6;' +
+          '  --foreground: #0f172a; --muted-foreground: #5b677a; --placeholder: #8a96a8;' +
+          '  --primary: #2563eb; --primary-foreground: #ffffff; --secondary: #eaf0f8; --accent: #64748b;' +
+          '  --link: #2563eb; --success: #16a34a; --warning: #d97706; --error: #dc2626;' +
+          '  --chart-1: #2563eb; --chart-2: #16a34a; --chart-3: #f59e0b; --chart-4: #ec4899; --chart-5: #06b6d4; --chart-6: #8b5cf6;' +
+          '}' +
+          '@media (prefers-color-scheme: dark) {' +
+          '  html {' +
+          '    --background: #0b1120; --content: #111827; --card: #162033; --card-border: #243247; --border: #2c3c55;' +
+          '    --foreground: #f1f5f9; --muted-foreground: #94a3b8; --placeholder: #64748b;' +
+          '    --primary: #3b82f6; --primary-foreground: #ffffff; --secondary: #1e2c42; --accent: #94a3b8;' +
+          '    --link: #60a5fa; --success: #22c55e; --warning: #f59e0b; --error: #ef4444;' +
+          '    --chart-1: #60a5fa; --chart-2: #34d399; --chart-3: #fbbf24; --chart-4: #f472b6; --chart-5: #22d3ee; --chart-6: #a78bfa;' +
+          '  }' +
+          '}' +
+          'body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }';
+        document.head.appendChild(style);
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', ensureThemeTokens);
+      } else {
+        ensureThemeTokens();
+      }
+      // Also run immediately so Tailwind arbitrary var() classes resolve on first paint
+      ensureThemeTokens();
+    })();
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .donut-slice {
+      transition: stroke-width 0.18s ease, opacity 0.18s ease;
+      cursor: pointer;
+    }
+    .bar-fill {
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .fade-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(1); opacity: 0.65; }
+      100% { transform: scale(1.55); opacity: 0; }
+    }
+    .mic-pulse::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: var(--error);
+      animation: pulseRing 1.25s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+      z-index: 0;
+    }
+    @keyframes waveBar {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    .wave-bar {
+      animation: waveBar 0.9s ease-in-out infinite;
+      transform-origin: center;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] { -moz-appearance: textfield; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <main class="max-w-3xl mx-auto px-3.5 py-4 sm:px-6 sm:py-6 space-y-4">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]">
+          مصاريفي الشهرية
+        </h1>
+        <p id="monthLabel" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <label for="currencySelect" class="sr-only">العملة</label>
+        <select
+          id="currencySelect"
+          class="bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] text-xs font-medium rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+        >
+          <option value="USD">دولار ($)</option>
+          <option value="LBP">ليرة (ل.ل)</option>
+          <option value="EUR">يورو (€)</option>
+          <option value="SAR">ريال (ر.س)</option>
+        </select>
+        <button
+          id="toggleManualBtn"
+          type="button"
+          class="inline-flex items-center gap-1 bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] text-xs font-medium rounded-lg px-3 py-2 hover:bg-[var(--secondary)] active:scale-[0.98] transition cursor-pointer"
+        >
+          <span>إضافة يدوية</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Voice-First Hero Card -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3.5" aria-label="الإضافة بالصوت">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-[var(--foreground)]">سجّل مصروفك بالصوت</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">احكي جملة عادية، وأنا بفرز المبلغ والفئة والتاريخ لحالي</p>
+        </div>
+        <label for="voiceLangSelect" class="sr-only">لهجة الصوت</label>
+        <select
+          id="voiceLangSelect"
+          class="bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] text-xs rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+        >
+          <option value="ar-LB">عربي (لبناني)</option>
+          <option value="ar-SA">عربي (فصحى / خليجي)</option>
+          <option value="ar-EG">عربي (مصري)</option>
+          <option value="en-US">English</option>
+        </select>
+      </div>
+
+      <!-- Mic Control Row -->
+      <div class="flex flex-col items-center justify-center py-2 space-y-2.5">
+        <div class="relative flex items-center justify-center">
+          <div id="micPulseRing" class="hidden absolute inset-0 rounded-full mic-pulse pointer-events-none"></div>
+          <button
+            id="micBtn"
+            type="button"
+            aria-label="اضغط للتسجيل الصوتي"
+            class="relative z-10 w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shadow-md active:scale-95 transition-transform cursor-pointer"
+          >
+            <svg id="micIcon" class="w-7 h-7 sm:w-8 sm:h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" x2="12" y1="19" y2="22"></line>
+            </svg>
+            <svg id="stopIcon" class="hidden w-7 h-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Audio wave indicator -->
+        <div id="waveIndicator" class="hidden h-5 flex items-center gap-1" aria-hidden="true">
+          <span class="wave-bar w-1 h-3 rounded-full bg-[var(--error)]" style="animation-delay:0s"></span>
+          <span class="wave-bar w-1 h-5 rounded-full bg-[var(--error)]" style="animation-delay:0.15s"></span>
+          <span class="wave-bar w-1 h-4 rounded-full bg-[var(--error)]" style="animation-delay:0.3s"></span>
+          <span class="wave-bar w-1 h-5 rounded-full bg-[var(--error)]" style="animation-delay:0.45s"></span>
+          <span class="wave-bar w-1 h-3 rounded-full bg-[var(--error)]" style="animation-delay:0.6s"></span>
+        </div>
+
+        <p id="voiceStatus" class="text-xs sm:text-sm font-medium text-[var(--foreground)] text-center">
+          اضغط عالمايكروفون واحكي: «دفعت 15 دولار قهوة و40 بنزين»
+        </p>
+      </div>
+
+      <!-- Live Transcript / Result Banner -->
+      <div id="transcriptBox" class="hidden bg-[var(--content)] border border-[var(--border)] rounded-xl px-3 py-2.5 text-xs space-y-1 fade-in">
+        <span id="transcriptLabel" class="text-[var(--muted-foreground)] block">اللي سمعته:</span>
+        <p id="transcriptText" class="text-sm font-medium text-[var(--foreground)]"></p>
+        <p id="transcriptSummary" class="text-xs text-[var(--success)] font-medium"></p>
+      </div>
+
+      <!-- Helpful Mic Blocked / Local File Notice + Keyboard Mic Fallback -->
+      <div id="micNotice" class="hidden bg-[var(--content)] border border-[var(--border)] rounded-xl p-3 space-y-2 text-xs fade-in">
+        <p id="micNoticeText" class="text-[var(--warning)] font-medium leading-relaxed"></p>
+        <p class="text-[var(--muted-foreground)] leading-relaxed">
+          لأن الصفحة مفتوحة كملف محلي (<span dir="ltr" class="inline-block font-mono">content://</span> أو <span dir="ltr" class="inline-block font-mono">file://</span>)، كروم بيمنع زر المايك الأزرق حتى تحطها على رابط <strong dir="ltr" class="inline-block">https://</strong> (مثلاً Netlify Drop أو GitHub Pages).
+          <br />
+          <strong>الحل السريع الآن:</strong> اضغط على الخانة بالأسفل واستعمل <strong>مايكروفون كيبورد السامسونج</strong> — بتحكي وبينضاف تلقائياً.
+        </p>
+      </div>
+
+      <!-- Quick Keyboard-Mic Auto-Parse Bar -->
+      <form id="voiceTextForm" class="flex items-center gap-2">
+        <label for="voiceDictateInput" class="sr-only">إملاء صوتي سريع</label>
+        <input
+          id="voiceDictateInput"
+          type="text"
+          autocomplete="off"
+          placeholder="أو املي هون بمايك الكيبورد (ينضاف تلقائياً)..."
+          class="flex-1 min-w-0 bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] text-xs sm:text-sm rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+        />
+        <button
+          type="submit"
+          class="shrink-0 bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)] text-xs font-semibold rounded-xl px-3.5 py-2.5 hover:bg-[var(--card)] active:scale-95 transition cursor-pointer"
+        >
+          فرز وإضافة
+        </button>
+      </form>
+
+      <!-- Try Voice Examples Chips -->
+      <div class="space-y-1.5">
+        <span class="block text-xs text-[var(--muted-foreground)]">جرّب أمثلة جاهزة بضغطة وحدة:</span>
+        <div id="sampleChips" class="flex flex-wrap gap-1.5"></div>
+      </div>
+    </section>
+
+    <!-- Summary KPIs -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3" aria-label="ملخص الشهر">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex sm:block items-center justify-between gap-2">
+        <span class="text-xs text-[var(--muted-foreground)] block">إجمالي المصاريف</span>
+        <span id="totalSpent" dir="ltr" class="text-xl font-bold tabular-nums text-[var(--foreground)] sm:mt-1 inline-block">$0</span>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex sm:block items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs text-[var(--muted-foreground)]">الميزانية الشهرية</span>
+          <button
+            id="editBudgetBtn"
+            type="button"
+            class="text-xs text-[var(--link)] hover:underline cursor-pointer"
+          >تعديل</button>
+        </div>
+        <div class="sm:mt-1">
+          <span id="budgetDisplay" dir="ltr" class="text-xl font-bold tabular-nums text-[var(--foreground)] inline-block">$1,500</span>
+          <div id="budgetEditor" class="hidden flex items-center gap-1.5 mt-1">
+            <input
+              id="budgetInput"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              step="any"
+              class="w-28 bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] text-sm rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[var(--primary)] tabular-nums"
+              dir="ltr"
+              placeholder="1500"
+            />
+            <button
+              id="saveBudgetBtn"
+              type="button"
+              class="bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium rounded-lg px-2.5 py-1.5 cursor-pointer"
+            >حفظ</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 flex sm:block items-center justify-between gap-2">
+        <span id="remainingLabel" class="text-xs text-[var(--muted-foreground)] block">المتبقي</span>
+        <span id="remainingAmount" dir="ltr" class="text-xl font-bold tabular-nums text-[var(--success)] sm:mt-1 inline-block">$0</span>
+      </div>
+    </section>
+
+    <!-- Budget Progress Bar -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
+      <div class="flex items-center justify-between text-xs">
+        <span id="budgetStatusText" class="text-[var(--muted-foreground)]">نسبة الاستهلاك من الميزانية</span>
+        <span id="budgetPercent" dir="ltr" class="font-semibold tabular-nums text-[var(--foreground)]">0%</span>
+      </div>
+      <div class="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden">
+        <div id="budgetProgress" class="h-full rounded-full bar-fill bg-[var(--success)]" style="width: 0%"></div>
+      </div>
+    </section>
+
+    <!-- Collapsible Manual Add Expense Form -->
+    <section id="addFormCard" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 fade-in">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-[var(--foreground)]">إضافة مصروف يدوياً</h2>
+        <button id="closeFormBtn" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+          إغلاق
+        </button>
+      </div>
+      <form id="expenseForm" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="sm:col-span-2">
+            <label for="descInput" class="block text-xs text-[var(--muted-foreground)] mb-1">الوصف</label>
+            <input
+              id="descInput"
+              type="text"
+              required
+              maxlength="60"
+              placeholder="مثال: قهوة، سوبرماركت، بنزين..."
+              class="w-full bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+            />
+          </div>
+          <div>
+            <label for="amountInput" class="block text-xs text-[var(--muted-foreground)] mb-1">المبلغ</label>
+            <input
+              id="amountInput"
+              type="number"
+              inputmode="decimal"
+              required
+              min="0.01"
+              step="any"
+              dir="ltr"
+              placeholder="0.00"
+              class="w-full bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] text-sm rounded-lg px-3 py-2 tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+            />
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="block text-xs text-[var(--muted-foreground)]">الفئة</span>
+          <div id="categoryPicker" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div class="flex flex-wrap items-end justify-between gap-2.5 pt-1">
+          <div class="w-40">
+            <label for="dateInput" class="block text-xs text-[var(--muted-foreground)] mb-1">التاريخ</label>
+            <input
+              id="dateInput"
+              type="date"
+              class="w-full bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+            />
+          </div>
+          <button
+            type="submit"
+            class="flex-1 sm:flex-none sm:min-w-[140px] bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-semibold rounded-lg px-4 py-2 active:scale-[0.98] transition-transform cursor-pointer"
+          >
+            إضافة للقائمة
+          </button>
+        </div>
+        <p id="formError" class="hidden text-xs text-[var(--error)]"></p>
+      </form>
+    </section>
+
+    <!-- Chart Section -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold text-[var(--foreground)]">توزيع المصاريف حسب الفئة</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">اضغط على أي فئة لتمييزها أو تصفية القائمة</p>
+        </div>
+        <div class="inline-flex rounded-lg bg-[var(--secondary)] p-0.5 border border-[var(--card-border)]" role="tablist" aria-label="نوع الرسم البياني">
+          <button
+            id="chartModeDonut"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer bg-[var(--card)] text-[var(--foreground)]"
+          >دائري</button>
+          <button
+            id="chartModeBars"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer text-[var(--muted-foreground)]"
+          >أعمدة</button>
+        </div>
+      </div>
+
+      <div id="chartEmpty" class="hidden py-8 text-center text-xs text-[var(--muted-foreground)]">
+        لا توجد مصاريف لعرض الرسم البياني. احكي أول مصروف فوق!
+      </div>
+
+      <!-- Donut view -->
+      <div id="donutView" class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center pt-1">
+        <div class="relative flex items-center justify-center">
+          <svg id="donutSvg" viewBox="0 0 220 220" class="w-52 h-52 max-w-full" role="img" aria-label="رسم بياني دائري للمصاريف">
+            <circle cx="110" cy="110" r="78" fill="none" stroke="var(--secondary)" stroke-width="26"></circle>
+            <g id="donutSlices"></g>
+            <text id="donutCenterLabel" x="110" y="102" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">الإجمالي</text>
+            <text id="donutCenterValue" x="110" y="124" text-anchor="middle" fill="var(--foreground)" font-size="17" font-weight="700" direction="ltr">$0</text>
+          </svg>
+        </div>
+        <div id="donutLegend" class="space-y-1.5 min-w-0"></div>
+      </div>
+
+      <!-- Bars view -->
+      <div id="barsView" class="hidden space-y-2.5 pt-1"></div>
+    </section>
+
+    <!-- Expense List -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-semibold text-[var(--foreground)]">سجل المصاريف</h2>
+          <span id="listCount" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)] tabular-nums">0</span>
+        </div>
+        <button id="clearTriggerBtn" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer">
+          مسح الكل
+        </button>
+      </div>
+
+      <!-- Inline Clear Confirmation -->
+      <div id="clearConfirmBox" class="hidden flex flex-wrap items-center justify-between gap-2 bg-[var(--content)] border border-[var(--border)] rounded-lg px-3 py-2 text-xs fade-in">
+        <span class="text-[var(--foreground)]">هل تريد مسح جميع المصاريف المسجّلة؟</span>
+        <div class="flex items-center gap-1.5">
+          <button id="confirmClearBtn" type="button" class="bg-[var(--error)] text-[var(--primary-foreground)] font-medium rounded-md px-2.5 py-1 cursor-pointer">نعم، امسح</button>
+          <button id="cancelClearBtn" type="button" class="bg-[var(--secondary)] text-[var(--foreground)] font-medium rounded-md px-2.5 py-1 cursor-pointer">إلغاء</button>
+        </div>
+      </div>
+
+      <!-- Filter Strip -->
+      <div id="filterStrip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 whitespace-nowrap"></div>
+
+      <!-- Items -->
+      <ul id="expenseList" class="divide-y divide-[var(--card-border)]"></ul>
+
+      <div id="listEmpty" class="hidden py-6 text-center space-y-2">
+        <p class="text-xs text-[var(--muted-foreground)]">ما في مصاريف مطابقة حالياً.</p>
+        <button id="loadSampleBtn" type="button" class="text-xs text-[var(--link)] hover:underline cursor-pointer">
+          تحميل أمثلة تجريبية
+        </button>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-[var(--muted-foreground)] pb-2">
+      بياناتك تُحفظ تلقائياً على جهازك داخل المتصفح.
+    </footer>
+  </main>
+
+  <!-- Undo Toast -->
+  <div id="toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] bg-[var(--card)] border border-[var(--border)] shadow-lg rounded-xl px-4 py-2.5 flex items-center gap-3 text-xs fade-in">
+    <span id="toastText" class="text-[var(--foreground)] truncate">تم التحديث</span>
+    <button id="undoBtn" type="button" class="shrink-0 font-semibold text-[var(--link)] hover:underline cursor-pointer">تراجع</button>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'antigravity_monthly_expenses_v1';
+
+      const CATEGORIES = [
+        { id: 'bills', label: 'سكن وفواتير', color: 'var(--chart-1)' },
+        { id: 'food', label: 'طعام وبقالة', color: 'var(--chart-2)' },
+        { id: 'transport', label: 'مواصلات', color: 'var(--chart-3)' },
+        { id: 'shopping', label: 'تسوق', color: 'var(--chart-4)' },
+        { id: 'health', label: 'صحة', color: 'var(--chart-5)' },
+        { id: 'fun', label: 'ترفيه', color: 'var(--chart-6)' },
+        { id: 'other', label: 'أخرى', color: 'var(--accent)' }
+      ];
+
+      const CATEGORY_KEYWORDS = [
+        { id: 'bills', words: ['ايجار','كهربا','كهرباء','مولد','اشتراك','مياه','انترنت','واي فاي','نت','خط','تليفون','موبايل','فاتوره','فواتير','غاز','بلديه','ناطور','صيانه','بنايه','ضريبه','rent','bill','bills','internet','wifi','electricity','water','phone','utilities'] },
+        { id: 'transport', words: ['بنزين','مازوت','سياره','تاكسي','اوبر','بولت','سرفيس','فان','باص','باركينغ','موقف','ميكانيك','تصليح','زيت','دواليب','مواصلات','طريق','مشوار','gas','fuel','uber','bolt','taxi','car','parking','transport'] },
+        { id: 'health', words: ['صحه','دواء','دوا','صيدليه','دكتور','طبيب','مستشفى','فحص','تحاليل','اسنان','ضرس','نظر','عدسات','نظاره','علاج','فيتامين','نادي','جيم','pharmacy','medicine','doctor','hospital','clinic','dentist','health','gym'] },
+        { id: 'fun', words: ['ترفيه','سينما','سهره','طلعه','ارجيله','سفر','رحله','تذكره','طيران','فندق','بحر','مسبح','لعب','العاب','بلايستيشن','نتفلكس','سبوتيفاي','يوتيوب','cinema','travel','trip','hotel','netflix','spotify','game','games','fun'] },
+        { id: 'food', words: ['اكل','طعام','سوبرماركت','مونه','بقاله','بقالي','مطعم','غدا','غداء','عشا','عشاء','فطور','ترويقه','منقوشه','مناقيش','شاورما','برغر','بيتزا','سندويش','خضار','فواكه','لحمه','جاج','دجاج','سمك','خبز','حليب','جبنه','بيض','عصير','بوظه','حلو','حلويات','سناك','دليفري','توترز','قهوه','كافيه','نسكافيه','food','grocery','groceries','supermarket','restaurant','lunch','dinner','breakfast','coffee','cafe','delivery'] },
+        { id: 'shopping', words: ['تسوق','تياب','ثياب','ملابس','قميص','بنطلون','فستان','جاكيت','صباط','كندره','شوز','حذاء','شنطه','حقيبه','مول','هديه','هدايا','اغراض','عطر','مكياج','كريم','شامبو','ادوات','الكترونيات','شاحن','سماعه','ساعه','shopping','clothes','shoes','bag','gift','mall','amazon','electronics'] }
+      ];
+
+      const VOICE_EXAMPLES = [
+        'دفعت 15 دولار قهوة و40 بنزين',
+        'مية وعشرين دولار سوبرماركت ومونة',
+        'امبارح اشتريت دواء من الصيدلية ب 25 دولار',
+        'تلاتين دولار ونص إنترنت'
+      ];
+
+      const CURRENCIES = {
+        USD: { symbol: '$', position: 'before', decimals: 2, defaultBudget: 1500 },
+        LBP: { symbol: 'ل.ل', position: 'after', decimals: 0, defaultBudget: 135000000 },
+        EUR: { symbol: '€', position: 'before', decimals: 2, defaultBudget: 1400 },
+        SAR: { symbol: 'ر.س', position: 'after', decimals: 2, defaultBudget: 5000 }
+      };
+
+      function getTodayISO() {
+        return getOffsetISO(0);
+      }
+
+      function getOffsetISO(daysAgo) {
+        const d = new Date();
+        d.setDate(d.getDate() - (daysAgo || 0));
+        const pad = (n) => String(n).padStart(2, '0');
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      }
+
+      function defaultSampleExpenses() {
+        return [
+          { id: 's1', desc: 'إيجار البيت واشتراك المولّد', amount: 520, category: 'bills', date: getOffsetISO(12) },
+          { id: 's2', desc: 'سوبرماركت ومونة الأسبوع', amount: 145, category: 'food', date: getOffsetISO(8) },
+          { id: 's3', desc: 'إنترنت وتعبئة خط', amount: 55, category: 'bills', date: getOffsetISO(6) },
+          { id: 's4', desc: 'بنزين ومواصلات', amount: 78, category: 'transport', date: getOffsetISO(4) },
+          { id: 's5', desc: 'سهرة وعشاء', amount: 64, category: 'fun', date: getOffsetISO(3) },
+          { id: 's6', desc: 'أدوية وصيدلية', amount: 42, category: 'health', date: getOffsetISO(2) },
+          { id: 's7', desc: 'ملابس ومشتريات', amount: 96, category: 'shopping', date: getOffsetISO(1) }
+        ];
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.expenses)) {
+              return {
+                expenses: parsed.expenses,
+                budget: typeof parsed.budget === 'number' && parsed.budget >= 0 ? parsed.budget : 1500,
+                currency: CURRENCIES[parsed.currency] ? parsed.currency : 'USD',
+                chartMode: parsed.chartMode === 'bars' ? 'bars' : 'donut',
+                voiceLang: parsed.voiceLang || 'ar-LB'
+              };
+            }
+          }
+        } catch (e) { /* storage unavailable in sandbox */ }
+        return {
+          expenses: defaultSampleExpenses(),
+          budget: 1500,
+          currency: 'USD',
+          chartMode: 'donut',
+          voiceLang: 'ar-LB'
+        };
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            expenses: state.expenses,
+            budget: state.budget,
+            currency: state.currency,
+            chartMode: state.chartMode,
+            voiceLang: state.voiceLang
+          }));
+        } catch (e) { /* ignore */ }
+      }
+
+      // ---- Smart Lebanese / Arabic Voice Expense Parser ----
+      function normDigits(str) {
+        return String(str || '')
+          .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+          .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+      }
+
+      function normAr(str) {
+        return normDigits(str)
+          .replace(/[أإآٱ]/g, 'ا')
+          .replace(/ة/g, 'ه')
+          .replace(/ى/g, 'ي')
+          .replace(/ؤ/g, 'و')
+          .replace(/ئ/g, 'ي')
+          .replace(/[\u064B-\u065F\u0670]/g, '');
+      }
+
+      const ONES = {
+        'صفر':0,'واحد':1,'وحده':1,'اتنين':2,'اثنين':2,'تنين':2,'تلاته':3,'ثلاثه':3,'تلات':3,'ثلاث':3,
+        'اربعه':4,'اربع':4,'خمسه':5,'خمس':5,'سته':6,'ست':6,'سبعه':7,'سبع':7,
+        'تمانيه':8,'ثمانيه':8,'تمان':8,'ثمان':8,'تسعه':9,'تسع':9,'عشره':10,'عشر':10,
+        'حدعش':11,'احدعش':11,'احدعشر':11,'حداشر':11,'اتنعش':12,'اطنعش':12,'اتناشر':12,'اثناعشر':12,
+        'تلتعش':13,'تلاتعش':13,'تلطعش':13,'تلتاشر':13,
+        'اربعتعش':14,'اربعطعش':14,'اربعتاشر':14,'خمستعش':15,'خمسطعش':15,'خمستاشر':15,
+        'ستتعش':16,'سطعش':16,'ستاشر':16,'سبعتعش':17,'سبعطعش':17,'سبعتاشر':17,
+        'تمنتعش':18,'تمنطعش':18,'تمنتاشر':18,'تسعتعش':19,'تسعطعش':19,'تسعتاشر':19
+      };
+      const TENS = {
+        'عشرين':20,'تلاتين':30,'ثلاثين':30,'تلتين':30,'اربعين':40,'خمسين':50,
+        'ستين':60,'سبعين':70,'تمانين':80,'ثمانين':80,'تسعين':90
+      };
+      const HUNDREDS = {
+        'ميه':100,'مايه':100,'مئه':100,'ميت':100,'ميتين':200,'مائتين':200,
+        'تلتميه':300,'تلاتميه':300,'ثلاثميه':300,'اربعميه':400,'خمسميه':500,
+        'ستميه':600,'سبعميه':700,'تمنميه':800,'ثمانميه':800,'تسعميه':900
+      };
+      const SCALES = {
+        'الف':1000,'الاف':1000,'الفين':2000,
+        'مليون':1000000,'مليونين':2000000,'ملايين':1000000
+      };
+
+      function tokenNumValue(tok) {
+        if (!tok) return null;
+        const n = normAr(tok);
+        const hasWa = n.startsWith('و') && n.length > 1;
+        const candidates = hasWa ? [n, n.slice(1)] : [n];
+        for (const c of candidates) {
+          const joined = hasWa && c === n.slice(1);
+          if (/^\d+(?:\.\d+)?$/.test(c)) return { val: parseFloat(c), type: 'num', joined };
+          if (ONES[c] !== undefined) return { val: ONES[c], type: 'one', joined };
+          if (TENS[c] !== undefined) return { val: TENS[c], type: 'ten', joined };
+          if (HUNDREDS[c] !== undefined) return { val: HUNDREDS[c], type: 'hun', joined };
+          if (c === 'الفين' || c === 'مليونين') return { val: SCALES[c], type: 'scale_exact', joined };
+          if (SCALES[c] !== undefined) return { val: SCALES[c], type: 'scale', joined };
+        }
+        return null;
+      }
+
+      // Converts spoken Arabic numbers to digits while preserving original Arabic spelling of non-number words
+      function convertSpokenNumbersKeepText(text) {
+        const cleaned = normDigits(text).replace(/([،,;+])/g, ' $1 ');
+        const tokens = cleaned.split(/\s+/).filter(Boolean);
+        const out = [];
+        let i = 0;
+        while (i < tokens.length) {
+          const firstRaw = tokens[i];
+          const firstInfo = tokenNumValue(firstRaw);
+          if (!firstInfo) {
+            out.push(firstRaw);
+            i++;
+            continue;
+          }
+          const hadLeadingWa = normAr(firstRaw).startsWith('و') && firstInfo.joined;
+          let total = 0;
+          let current = 0;
+          let lastScale = 0;
+          let started = false;
+          while (i < tokens.length) {
+            const rawTok = tokens[i];
+            const info = tokenNumValue(rawTok);
+            if (info) {
+              const isJoinedWa = normAr(rawTok).startsWith('و') && info.joined;
+              const prevWasWa = (i > 0 && normAr(tokens[i - 1]) === 'و');
+              if (started) {
+                if (info.type === 'scale') {
+                  total += (current === 0 ? 1 : current) * info.val;
+                  current = 0;
+                  lastScale = info.val;
+                  i++;
+                  continue;
+                }
+                if (info.type === 'scale_exact') {
+                  total += info.val;
+                  current = 0;
+                  lastScale = info.val;
+                  i++;
+                  continue;
+                }
+                if (isJoinedWa || prevWasWa) {
+                  current += info.val;
+                  i++;
+                  continue;
+                }
+                break;
+              }
+              started = true;
+              if (info.type === 'scale' || info.type === 'scale_exact') {
+                total += info.val;
+                lastScale = info.val;
+              } else {
+                current += info.val;
+              }
+              i++;
+              continue;
+            }
+            const n = normAr(rawTok);
+            if (n === 'و' && i + 1 < tokens.length && tokenNumValue(tokens[i + 1])) {
+              const nextInfo = tokenNumValue(tokens[i + 1]);
+              if (nextInfo.type !== 'scale' || lastScale === 0) {
+                i++;
+                continue;
+              }
+            }
+            if (started && (n === 'ونص' || n === 'ونصف')) {
+              if (lastScale >= 1000 && current === 0) total += lastScale * 0.5;
+              else current += 0.5;
+              i++;
+              break;
+            }
+            if (started && n === 'وربع') {
+              if (lastScale >= 1000 && current === 0) total += lastScale * 0.25;
+              else current += 0.25;
+              i++;
+              break;
+            }
+            break;
+          }
+          if (hadLeadingWa) out.push('و');
+          out.push(String(total + current));
+        }
+        return out.join(' ');
+      }
+
+      function detectCategory(text) {
+        const n = normAr(text).toLowerCase();
+        for (const cat of CATEGORY_KEYWORDS) {
+          for (const kw of cat.words) {
+            if (n.includes(normAr(kw))) return cat.id;
+          }
+        }
+        return 'other';
+      }
+
+      function parseDateOffset(text) {
+        const n = normAr(text);
+        if (n.includes('اول امبارح') || n.includes('اول مبارح') || n.includes('قبل يومين')) return 2;
+        if (n.includes('امبارح') || n.includes('مبارح') || n.includes('امس') || n.includes('yesterday')) return 1;
+        return 0;
+      }
+
+      const EN_ONES = {
+        'zero':0,'one':1,'two':2,'three':3,'four':4,'five':5,'six':6,'seven':7,'eight':8,'nine':9,
+        'ten':10,'eleven':11,'twelve':12,'thirteen':13,'fourteen':14,'fifteen':15,'sixteen':16,'seventeen':17,'eighteen':18,'nineteen':19
+      };
+      const EN_TENS = {
+        'twenty':20,'thirty':30,'forty':40,'fifty':50,'sixty':60,'seventy':70,'eighty':80,'ninety':90
+      };
+
+      function convertEnglishSpokenNumbers(text) {
+        const tokens = text.split(/\s+/).filter(Boolean);
+        const out = [];
+        let i = 0;
+        while (i < tokens.length) {
+          const clean = (s) => s.toLowerCase().replace(/[.,!?;:$€]/g, '').replace(/-/g, ' ');
+          const raw = clean(tokens[i]);
+          const parts = raw.split(/\s+/).filter(Boolean);
+          // Handle hyphenated like "twenty-five"
+          if (parts.length === 2 && EN_TENS[parts[0]] !== undefined && EN_ONES[parts[1]] !== undefined) {
+            out.push(String(EN_TENS[parts[0]] + EN_ONES[parts[1]]));
+            i++;
+            continue;
+          }
+          const isNumWord = (w) => EN_ONES[w] !== undefined || EN_TENS[w] !== undefined || w === 'hundred' || w === 'thousand';
+          if (!isNumWord(raw)) {
+            out.push(tokens[i]);
+            i++;
+            continue;
+          }
+          let total = 0;
+          let cur = 0;
+          while (i < tokens.length) {
+            const w = clean(tokens[i]);
+            if (EN_ONES[w] !== undefined) { cur += EN_ONES[w]; i++; }
+            else if (EN_TENS[w] !== undefined) { cur += EN_TENS[w]; i++; }
+            else if (w === 'hundred') { cur = (cur === 0 ? 1 : cur) * 100; i++; }
+            else if (w === 'thousand') { total += (cur === 0 ? 1 : cur) * 1000; cur = 0; i++; }
+            else break;
+          }
+          out.push(String(total + cur));
+        }
+        return out.join(' ');
+      }
+
+      const FILLER_SET = new Set([
+        'دفعت','دفع','اشتريت','شريت','صرفت','جبت','حطلي','حط','ضيفلي','ضيف','سجللي','سجل','زيدلي','زيد','بدي',
+        'كمان','وكمان','بعد','وبعد','وبعدين','ثم','حق','تبع','بقيمه','بمبلغ','ثمن','تمن','سعر','مصاريف','مصروف',
+        'علي','على','عال','ع','في','من','لل','ب','اليوم','هلا','امبارح','مبارح','امس','اول','yesterday','today',
+        'paid','pay','spent','spend','bought','buy','add','put','log','i','my','on','for','a','an','the','at','to','of','with','in','bucks','buck','dollars','dollar','usd','lbp','eur','sar','euro','euros','and','also',
+        'دولار','دولارات','دولارز','ليره','ليرات','ل.ل','يورو','ريال','ريالات','$','€','ونص','ونصف','وربع','نص','ربع'
+      ]);
+
+      function cleanDescription(text, amountToken) {
+        let s = text.replace(amountToken, ' ').replace(/[،,;:+.$€!?]+/g, ' ');
+        const tokens = s.split(/\s+/).filter(Boolean).filter((tok) => {
+          const n = normAr(tok).toLowerCase();
+          if (/^\d+(?:\.\d+)?$/.test(n)) return false;
+          if (FILLER_SET.has(n)) return false;
+          if (n.startsWith('و') && n.length > 2 && FILLER_SET.has(n.slice(1))) return false;
+          return true;
+        });
+        return tokens.join(' ').trim();
+      }
+
+      function parseVoiceCommand(rawText) {
+        if (!rawText || !rawText.trim()) return [];
+        const globalDaysAgo = parseDateOffset(rawText);
+        let converted = convertSpokenNumbersKeepText(rawText);
+        converted = convertEnglishSpokenNumbers(converted);
+
+        // Handle "30 دولار ونص" / "30 دولار وربع" using Arabic-safe boundaries
+        converted = converted
+          .replace(/(\d+(?:\.\d+)?)\s*(?:دولار|دولارات|يورو|ريال|dollar|dollars)\s+(?:ونص|ونصف)(?=\s|$|[،,;+])/gi, (_, num) => (parseFloat(num) + 0.5) + ' ')
+          .replace(/(\d+(?:\.\d+)?)\s*(?:دولار|دولارات|يورو|ريال|dollar|dollars)\s+وربع(?=\s|$|[،,;+])/gi, (_, num) => (parseFloat(num) + 0.25) + ' ');
+
+        // Split clauses on commas, plus, Arabic "و<num>", and English "and <num>" / action verbs
+        const rough = converted
+          .replace(/\s*(?:،|,|;|\+|\sثم\s|\sوبعدين\s)\s*/g, ' | ')
+          .replace(/\s+(?=دفعت|اشتريت|صرفت|جبت|شريت|زيدلي|زيد|ضيفلي|ضيف|سجللي|سجل)/g, ' | ')
+          .replace(/\s+(?=paid\b|spent\b|bought\b|add\b)/gi, ' | ')
+          .replace(/\s+and\s+(?=\$?\d)/gi, ' | ')
+          .replace(/\s+و(?=\d)/g, ' | ')
+          .replace(/\s+و\s+(?=\d)/g, ' | ');
+
+        const rawSegments = rough.split('|').map((s) => s.trim()).filter(Boolean);
+
+        // Also handle "15 دولار قهوة وكمان 12 أوبر"
+        const segments = [];
+        rawSegments.forEach((seg) => {
+          const parts = seg.split(/\s+(?=(?:وكمان|كمان)\s+\d)/);
+          parts.forEach((p) => { if (p.trim()) segments.push(p.trim()); });
+        });
+
+        // Merge any number-less segment onto the previous segment (e.g. "120 سوبرماركت، ومونة")
+        const merged = [];
+        for (const seg of segments) {
+          if (/\d/.test(seg) || merged.length === 0) {
+            merged.push(seg);
+          } else {
+            merged[merged.length - 1] += ' ' + seg;
+          }
+        }
+
+        const results = [];
+        for (const seg of merged) {
+          const numMatch = seg.match(/(\d+(?:\.\d+)?)/);
+          if (!numMatch) continue;
+          const amount = parseFloat(numMatch[1]);
+          if (!amount || amount <= 0) continue;
+          const desc = cleanDescription(seg, numMatch[0]) || 'مصروف صوتي';
+          const category = detectCategory(seg);
+          const daysAgo = parseDateOffset(seg) || globalDaysAgo;
+          results.push({ desc, amount, category, daysAgo });
+        }
+        return results;
+      }
+
+      // ---- App State & DOM ----
+      const state = loadState();
+      let selectedCategory = 'food';
+      let activeFilter = 'all';
+      let hoveredCat = null;
+      let lastUndo = null; // { type: 'delete', item, index } or { type: 'addBatch', ids }
+      let toastTimer = null;
+      let dictateDebounce = null;
+
+      // DOM refs
+      const monthLabel = document.getElementById('monthLabel');
+      const currencySelect = document.getElementById('currencySelect');
+      const voiceLangSelect = document.getElementById('voiceLangSelect');
+      const toggleManualBtn = document.getElementById('toggleManualBtn');
+      const addFormCard = document.getElementById('addFormCard');
+      const closeFormBtn = document.getElementById('closeFormBtn');
+
+      const micBtn = document.getElementById('micBtn');
+      const micIcon = document.getElementById('micIcon');
+      const stopIcon = document.getElementById('stopIcon');
+      const micPulseRing = document.getElementById('micPulseRing');
+      const waveIndicator = document.getElementById('waveIndicator');
+      const voiceStatus = document.getElementById('voiceStatus');
+      const transcriptBox = document.getElementById('transcriptBox');
+      const transcriptLabel = document.getElementById('transcriptLabel');
+      const transcriptText = document.getElementById('transcriptText');
+      const transcriptSummary = document.getElementById('transcriptSummary');
+      const micNotice = document.getElementById('micNotice');
+      const micNoticeText = document.getElementById('micNoticeText');
+      const voiceTextForm = document.getElementById('voiceTextForm');
+      const voiceDictateInput = document.getElementById('voiceDictateInput');
+      const sampleChips = document.getElementById('sampleChips');
+
+      const expenseForm = document.getElementById('expenseForm');
+      const descInput = document.getElementById('descInput');
+      const amountInput = document.getElementById('amountInput');
+      const dateInput = document.getElementById('dateInput');
+      const formError = document.getElementById('formError');
+      const categoryPicker = document.getElementById('categoryPicker');
+
+      const totalSpentEl = document.getElementById('totalSpent');
+      const budgetDisplay = document.getElementById('budgetDisplay');
+      const editBudgetBtn = document.getElementById('editBudgetBtn');
+      const budgetEditor = document.getElementById('budgetEditor');
+      const budgetInput = document.getElementById('budgetInput');
+      const saveBudgetBtn = document.getElementById('saveBudgetBtn');
+      const remainingLabel = document.getElementById('remainingLabel');
+      const remainingAmount = document.getElementById('remainingAmount');
+      const budgetStatusText = document.getElementById('budgetStatusText');
+      const budgetPercent = document.getElementById('budgetPercent');
+      const budgetProgress = document.getElementById('budgetProgress');
+
+      const chartModeDonut = document.getElementById('chartModeDonut');
+      const chartModeBars = document.getElementById('chartModeBars');
+      const chartEmpty = document.getElementById('chartEmpty');
+      const donutView = document.getElementById('donutView');
+      const donutSlices = document.getElementById('donutSlices');
+      const donutCenterLabel = document.getElementById('donutCenterLabel');
+      const donutCenterValue = document.getElementById('donutCenterValue');
+      const donutLegend = document.getElementById('donutLegend');
+      const barsView = document.getElementById('barsView');
+
+      const filterStrip = document.getElementById('filterStrip');
+      const listCount = document.getElementById('listCount');
+      const expenseList = document.getElementById('expenseList');
+      const listEmpty = document.getElementById('listEmpty');
+      const loadSampleBtn = document.getElementById('loadSampleBtn');
+      const clearTriggerBtn = document.getElementById('clearTriggerBtn');
+      const clearConfirmBox = document.getElementById('clearConfirmBox');
+      const confirmClearBtn = document.getElementById('confirmClearBtn');
+      const cancelClearBtn = document.getElementById('cancelClearBtn');
+
+      const toast = document.getElementById('toast');
+      const toastText = document.getElementById('toastText');
+      const undoBtn = document.getElementById('undoBtn');
+
+      function getCategory(id) {
+        return CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
+      }
+
+      function formatMoney(value, compact) {
+        const cfg = CURRENCIES[state.currency] || CURRENCIES.USD;
+        const abs = Math.abs(value);
+        const sign = value < 0 ? '-' : '';
+        let formatted;
+        if (compact && abs >= 1000000) {
+          formatted = (abs / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+        } else {
+          const isWhole = Math.abs(abs - Math.round(abs)) < 0.005;
+          const decimals = (isWhole || cfg.decimals === 0) ? 0 : cfg.decimals;
+          formatted = abs.toLocaleString('en-US', {
+            minimumFractionDigits: decimals,
+            maximumFractionDigits: decimals
+          });
+        }
+        if (cfg.position === 'before') return sign + cfg.symbol + formatted;
+        return sign + formatted + ' ' + cfg.symbol;
+      }
+
+      function formatDateAr(iso) {
+        if (!iso) return '';
+        try {
+          const parts = iso.split('-');
+          const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+          return d.toLocaleDateString('ar', { day: 'numeric', month: 'short' });
+        } catch (e) {
+          return iso;
+        }
+      }
+
+      function applySpokenText(rawText) {
+        const items = parseVoiceCommand(rawText);
+        transcriptBox.classList.remove('hidden');
+        transcriptLabel.textContent = 'اللي سمعته:';
+        transcriptText.textContent = '«' + rawText.trim() + '»';
+
+        if (!items.length) {
+          transcriptSummary.style.color = 'var(--warning)';
+          transcriptSummary.textContent = 'ما قدرت ألقى مبلغ واضح. جرب تقول مثلاً: «15 دولار قهوة».';
+          return false;
+        }
+
+        const addedIds = [];
+        const summaries = [];
+        items.forEach((item, idx) => {
+          const id = 'v_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5);
+          state.expenses.unshift({
+            id,
+            desc: item.desc,
+            amount: item.amount,
+            category: item.category,
+            date: getOffsetISO(item.daysAgo)
+          });
+          addedIds.push(id);
+          summaries.push(item.desc + ' (' + formatMoney(item.amount) + ' · ' + getCategory(item.category).label + ')');
+        });
+
+        activeFilter = 'all';
+        saveState();
+        render();
+
+        transcriptSummary.style.color = 'var(--success)';
+        transcriptSummary.textContent = (items.length === 1 ? 'انضاف تلقائياً: ' : 'انضافت ' + items.length + ' مصاريف تلقائياً: ') + summaries.join('، ');
+        lastUndo = { type: 'addBatch', ids: addedIds };
+        showToast(items.length === 1 ? 'انضاف: ' + summaries[0] : 'انضافت ' + items.length + ' مصاريف جديدة');
+        return true;
+      }
+
+      // ---- Web Speech Recognition (Android Chrome-hardened) ----
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const isLocalFile = location.protocol === 'file:' || location.protocol === 'content:';
+      let recognition = null;
+      let isListening = false;
+      let latestTranscript = '';
+      let hasCommitted = false;
+      let silenceTimer = null;
+      let maxListenTimer = null;
+      let langFallbackTried = false;
+
+      function clearSpeechTimers() {
+        if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+        if (maxListenTimer) { clearTimeout(maxListenTimer); maxListenTimer = null; }
+      }
+
+      function setListeningUI(active) {
+        isListening = active;
+        micPulseRing.classList.toggle('hidden', !active);
+        waveIndicator.classList.toggle('hidden', !active);
+        micIcon.classList.toggle('hidden', active);
+        stopIcon.classList.toggle('hidden', !active);
+        micBtn.style.backgroundColor = active ? 'var(--error)' : 'var(--primary)';
+        if (active) {
+          voiceStatus.textContent = 'عم أسمعك... احكي مصروفك وبيوقف لحاله بعد ما تسكت';
+        } else {
+          voiceStatus.textContent = 'اضغط عالمايكروفون واحكي: «دفعت 15 دولار قهوة و40 بنزين»';
+        }
+      }
+
+      function showMicFallback(msg) {
+        micNotice.classList.remove('hidden');
+        micNoticeText.textContent = msg;
+      }
+
+      function commitTranscriptOnce() {
+        if (hasCommitted) return;
+        const finalText = latestTranscript.trim();
+        if (!finalText) return;
+        hasCommitted = true;
+        latestTranscript = '';
+        applySpokenText(finalText);
+      }
+
+      function finishListeningSession(forceAbort) {
+        clearSpeechTimers();
+        const activeRec = recognition;
+        recognition = null;
+        if (activeRec) {
+          try {
+            if (forceAbort) activeRec.abort();
+            else activeRec.stop();
+          } catch (e) {}
+        }
+        setListeningUI(false);
+        commitTranscriptOnce();
+      }
+
+      function stopListening() {
+        finishListeningSession(false);
+      }
+
+      function startListening(overrideLang) {
+        if (!SpeechRecognition) {
+          showMicFallback('المتصفح الحالي أو المعاينة المدمجة ما بتدعم المايكروفون المباشر.');
+          voiceDictateInput.focus();
+          return;
+        }
+        if (recognition) {
+          finishListeningSession(true);
+        }
+        try {
+          const rec = new SpeechRecognition();
+          const chosenLang = overrideLang || state.voiceLang || 'ar-LB';
+          recognition = rec;
+          rec.lang = chosenLang;
+          rec.interimResults = true;
+          rec.continuous = false;
+          rec.maxAlternatives = 1;
+          latestTranscript = '';
+          hasCommitted = false;
+          if (!overrideLang) langFallbackTried = false;
+
+          rec.onstart = () => {
+            micNotice.classList.add('hidden');
+            setListeningUI(true);
+            transcriptBox.classList.remove('hidden');
+            transcriptLabel.textContent = 'عم أكتب كلامك...';
+            transcriptText.textContent = '';
+            transcriptSummary.textContent = '';
+            clearSpeechTimers();
+            // Safety cap so Chrome Android never stays stuck listening forever
+            maxListenTimer = setTimeout(() => {
+              if (recognition === rec) {
+                finishListeningSession(false);
+                if (!hasCommitted) {
+                  voiceStatus.textContent = 'انتهت مدة التسجيل — اضغط مرة تانية وحاول تحكي أقرب للمايك.';
+                }
+              }
+            }, 15000);
+          };
+
+          rec.onresult = (event) => {
+            let finalParts = '';
+            let interimParts = '';
+            for (let i = 0; i < event.results.length; i++) {
+              const res = event.results[i];
+              const chunk = (res[0] && res[0].transcript) ? res[0].transcript.trim() : '';
+              if (!chunk) continue;
+              if (res.isFinal) {
+                finalParts = finalParts ? (finalParts + ' ' + chunk) : chunk;
+              } else {
+                // On Chrome Android, interim result often repeats the full current phrase
+                interimParts = chunk;
+              }
+            }
+            const combined = (finalParts && interimParts && interimParts.startsWith(finalParts))
+              ? interimParts
+              : [finalParts, interimParts].filter(Boolean).join(' ').trim();
+            latestTranscript = combined;
+            transcriptText.textContent = latestTranscript;
+
+            // Reset auto-stop silence timer whenever user says something new
+            if (silenceTimer) clearTimeout(silenceTimer);
+            const hasFinal = event.results.length > 0 && event.results[event.results.length - 1].isFinal;
+            silenceTimer = setTimeout(() => {
+              if (recognition === rec) {
+                finishListeningSession(false);
+              }
+            }, hasFinal ? 900 : 1800);
+          };
+
+          rec.onerror = (event) => {
+            const err = event.error || 'unknown';
+            clearSpeechTimers();
+            if (err === 'language-not-supported' && !langFallbackTried && chosenLang === 'ar-LB') {
+              langFallbackTried = true;
+              recognition = null;
+              startListening('ar-SA');
+              return;
+            }
+            if (recognition === rec) recognition = null;
+            setListeningUI(false);
+            if (latestTranscript.trim()) {
+              commitTranscriptOnce();
+              return;
+            }
+            if (err === 'not-allowed' || err === 'service-not-allowed') {
+              showMicFallback(isLocalFile
+                ? 'تم حظر المايكروفون لأن الصفحة مفتوحة كملف محلي.'
+                : 'صلاحية المايكروفون مقفولة — افتح إعدادات الموقع بالمتصفح واسمح بالمايكروفون.');
+            } else if (err === 'network') {
+              showMicFallback('التعرف الصوتي بكروم يحتاج اتصال إنترنت مستقر.');
+            } else if (err === 'no-speech') {
+              voiceStatus.textContent = 'ما سمعت صوت واضح — اضغط مرة تانية واحكي أقرب للمايك.';
+            } else if (err === 'audio-capture') {
+              showMicFallback('ما قدرنا نصل للمايكروفون على هذا الجهاز.');
+            } else if (err !== 'aborted') {
+              showMicFallback('صار خطأ بالتسجيل الصوتي (' + err + ') — جرب مايك كيبورد السامسونج تحت.');
+            }
+          };
+
+          rec.onend = () => {
+            clearSpeechTimers();
+            if (recognition === rec) recognition = null;
+            setListeningUI(false);
+            commitTranscriptOnce();
+          };
+
+          rec.start();
+        } catch (err) {
+          clearSpeechTimers();
+          recognition = null;
+          setListeningUI(false);
+          showMicFallback('ما قدرنا نشغّل المايكروفون هون — استعمل مايكروفون كيبورد السامسونج بالخانة اللي تحت.');
+        }
+      }
+
+      if (isLocalFile) {
+        showMicFallback('هذا الملف مفتوح محلياً على جهازك — اضغط زر المايك أو الخانة بالأسفل لاستعمال مايك كيبورد السامسونج.');
+      }
+
+      micBtn.addEventListener('click', () => {
+        if (isLocalFile) {
+          showMicFallback('هذا الملف مفتوح محلياً على جهازك — كروم يمنع المايك المباشر إلا عبر رابط https://. استخدم مايك كيبورد السامسونج الآن.');
+          voiceDictateInput.focus();
+          voiceDictateInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+        if (isListening) stopListening();
+        else startListening();
+      });
+
+      voiceLangSelect.addEventListener('change', () => {
+        state.voiceLang = voiceLangSelect.value;
+        saveState();
+      });
+
+      voiceTextForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (dictateDebounce) clearTimeout(dictateDebounce);
+        const val = voiceDictateInput.value.trim();
+        if (!val) return;
+        if (applySpokenText(val)) {
+          voiceDictateInput.value = '';
+        }
+      });
+
+      // Auto-parse after keyboard voice dictation finishes (pause of 1.3s with a digit or Arabic number word)
+      voiceDictateInput.addEventListener('input', () => {
+        if (dictateDebounce) clearTimeout(dictateDebounce);
+        const val = voiceDictateInput.value.trim();
+        if (val.length < 4) return;
+        dictateDebounce = setTimeout(() => {
+          // Only auto-submit if we clearly recognize at least one expense with >= 1 descriptor word
+          const items = parseVoiceCommand(val);
+          if (items.length > 0 && items.every((it) => it.desc && it.desc !== 'مصروف صوتي')) {
+            applySpokenText(val);
+            voiceDictateInput.value = '';
+          }
+        }, 1400);
+      });
+
+      function renderSampleChips() {
+        sampleChips.innerHTML = '';
+        VOICE_EXAMPLES.forEach((phrase) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'text-xs px-2.5 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] active:scale-[0.98] transition cursor-pointer';
+          btn.textContent = '«' + phrase + '»';
+          btn.addEventListener('click', () => applySpokenText(phrase));
+          sampleChips.appendChild(btn);
+        });
+      }
+
+      // ---- Existing Dashboard Rendering ----
+      function initHeader() {
+        const now = new Date();
+        try {
+          monthLabel.textContent = now.toLocaleDateString('ar', { month: 'long', year: 'numeric' });
+        } catch (e) {
+          monthLabel.textContent = (now.getMonth() + 1) + '/' + now.getFullYear();
+        }
+        currencySelect.value = state.currency;
+        voiceLangSelect.value = state.voiceLang || 'ar-LB';
+        dateInput.value = getTodayISO();
+      }
+
+      function renderCategoryPicker() {
+        categoryPicker.innerHTML = '';
+        CATEGORIES.forEach((cat) => {
+          const active = selectedCategory === cat.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border transition-colors cursor-pointer ' +
+            (active
+              ? 'bg-[var(--secondary)] border-[var(--primary)] text-[var(--foreground)]'
+              : 'bg-[var(--content)] border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]');
+          const dot = document.createElement('span');
+          dot.className = 'w-2 h-2 rounded-full shrink-0';
+          dot.style.backgroundColor = cat.color;
+          const lbl = document.createElement('span');
+          lbl.textContent = cat.label;
+          btn.appendChild(dot);
+          btn.appendChild(lbl);
+          btn.addEventListener('click', () => {
+            selectedCategory = cat.id;
+            renderCategoryPicker();
+          });
+          categoryPicker.appendChild(btn);
+        });
+      }
+
+      function computeTotals() {
+        const byCat = {};
+        let total = 0;
+        CATEGORIES.forEach((c) => { byCat[c.id] = 0; });
+        state.expenses.forEach((item) => {
+          const amt = Number(item.amount) || 0;
+          total += amt;
+          if (byCat[item.category] === undefined) byCat.other += amt;
+          else byCat[item.category] += amt;
+        });
+        const breakdown = CATEGORIES
+          .map((c) => ({ ...c, amount: byCat[c.id], pct: total > 0 ? (byCat[c.id] / total) * 100 : 0 }))
+          .filter((c) => c.amount > 0)
+          .sort((a, b) => b.amount - a.amount);
+        return { total, breakdown };
+      }
+
+      function renderSummary(total) {
+        totalSpentEl.textContent = formatMoney(total);
+        budgetDisplay.textContent = formatMoney(state.budget);
+        const remaining = state.budget - total;
+        if (remaining >= 0) {
+          remainingLabel.textContent = 'المتبقي';
+          remainingAmount.textContent = formatMoney(remaining);
+          remainingAmount.style.color = 'var(--success)';
+        } else {
+          remainingLabel.textContent = 'تجاوز الميزانية';
+          remainingAmount.textContent = formatMoney(Math.abs(remaining));
+          remainingAmount.style.color = 'var(--error)';
+        }
+        const pct = state.budget > 0 ? (total / state.budget) * 100 : (total > 0 ? 100 : 0);
+        budgetPercent.textContent = Math.round(pct) + '%';
+        budgetProgress.style.width = Math.min(pct, 100) + '%';
+        if (pct > 100) {
+          budgetProgress.style.backgroundColor = 'var(--error)';
+          budgetStatusText.textContent = 'انتبه: تخطيت ميزانية الشهر';
+        } else if (pct >= 80) {
+          budgetProgress.style.backgroundColor = 'var(--warning)';
+          budgetStatusText.textContent = 'قربت توصل لحد الميزانية الشهرية';
+        } else {
+          budgetProgress.style.backgroundColor = 'var(--success)';
+          budgetStatusText.textContent = 'وضعك ممتاز ضمن الميزانية';
+        }
+      }
+
+      function setCenterReadout(catItem, total) {
+        if (catItem) {
+          donutCenterLabel.textContent = catItem.label;
+          donutCenterValue.textContent = formatMoney(catItem.amount, true);
+        } else {
+          donutCenterLabel.textContent = 'الإجمالي';
+          donutCenterValue.textContent = formatMoney(total, true);
+        }
+      }
+
+      function renderCharts(total, breakdown) {
+        const isDonut = state.chartMode === 'donut';
+        chartModeDonut.setAttribute('aria-selected', String(isDonut));
+        chartModeBars.setAttribute('aria-selected', String(!isDonut));
+        chartModeDonut.className = 'px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ' +
+          (isDonut ? 'bg-[var(--card)] text-[var(--foreground)]' : 'text-[var(--muted-foreground)]');
+        chartModeBars.className = 'px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ' +
+          (!isDonut ? 'bg-[var(--card)] text-[var(--foreground)]' : 'text-[var(--muted-foreground)]');
+
+        if (total <= 0 || breakdown.length === 0) {
+          chartEmpty.classList.remove('hidden');
+          donutView.classList.add('hidden');
+          barsView.classList.add('hidden');
+          return;
+        }
+        chartEmpty.classList.add('hidden');
+        donutView.classList.toggle('hidden', !isDonut);
+        barsView.classList.toggle('hidden', isDonut);
+
+        const radius = 78;
+        const circumference = 2 * Math.PI * radius;
+        donutSlices.innerHTML = '';
+        donutLegend.innerHTML = '';
+        let offset = 0;
+        const focusId = hoveredCat || (activeFilter !== 'all' ? activeFilter : null);
+        const focusedItem = focusId ? breakdown.find((b) => b.id === focusId) : null;
+        setCenterReadout(focusedItem, total);
+
+        breakdown.forEach((item) => {
+          const sliceLen = (item.amount / total) * circumference;
+          const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          circle.setAttribute('cx', '110');
+          circle.setAttribute('cy', '110');
+          circle.setAttribute('r', String(radius));
+          circle.setAttribute('fill', 'none');
+          circle.setAttribute('stroke', item.color);
+          const isFocused = focusId === item.id;
+          circle.setAttribute('stroke-width', isFocused ? '32' : '26');
+          circle.setAttribute('stroke-dasharray', Math.max(sliceLen - (breakdown.length > 1 ? 2 : 0), 1) + ' ' + circumference);
+          circle.setAttribute('stroke-dashoffset', String(-offset));
+          circle.setAttribute('transform', 'rotate(-90 110 110)');
+          circle.setAttribute('class', 'donut-slice');
+          if (focusId && !isFocused) circle.setAttribute('opacity', '0.45');
+          circle.addEventListener('mouseenter', () => { hoveredCat = item.id; renderCharts(total, breakdown); });
+          circle.addEventListener('mouseleave', () => { hoveredCat = null; renderCharts(total, breakdown); });
+          circle.addEventListener('click', () => {
+            activeFilter = (activeFilter === item.id) ? 'all' : item.id;
+            hoveredCat = null;
+            render();
+          });
+          donutSlices.appendChild(circle);
+          offset += sliceLen;
+
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ' +
+            (activeFilter === item.id ? 'bg-[var(--secondary)] text-[var(--foreground)] font-semibold' : 'hover:bg-[var(--secondary)] text-[var(--foreground)]');
+          row.innerHTML =
+            '<span class="flex items-center gap-2 min-w-0">' +
+              '<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:' + item.color + '"></span>' +
+              '<span class="truncate">' + escapeHtml(item.label) + '</span>' +
+            '</span>' +
+            '<span class="flex items-center gap-2 shrink-0">' +
+              '<span class="text-[var(--muted-foreground)] tabular-nums" dir="ltr">' + Math.round(item.pct) + '%</span>' +
+              '<span class="font-semibold tabular-nums" dir="ltr">' + formatMoney(item.amount) + '</span>' +
+            '</span>';
+          row.addEventListener('mouseenter', () => { hoveredCat = item.id; setCenterReadout(item, total); });
+          row.addEventListener('mouseleave', () => {
+            hoveredCat = null;
+            const currentFocus = activeFilter !== 'all' ? breakdown.find((b) => b.id === activeFilter) : null;
+            setCenterReadout(currentFocus, total);
+          });
+          row.addEventListener('click', () => {
+            activeFilter = (activeFilter === item.id) ? 'all' : item.id;
+            render();
+          });
+          donutLegend.appendChild(row);
+        });
+
+        barsView.innerHTML = '';
+        const maxVal = breakdown[0].amount || 1;
+        breakdown.forEach((item) => {
+          const wrap = document.createElement('button');
+          wrap.type = 'button';
+          wrap.className = 'w-full text-start space-y-1 p-1.5 rounded-lg transition-colors cursor-pointer ' +
+            (activeFilter === item.id ? 'bg-[var(--secondary)]' : 'hover:bg-[var(--content)]');
+          const widthPct = Math.max((item.amount / maxVal) * 100, 3);
+          wrap.innerHTML =
+            '<div class="flex items-center justify-between text-xs gap-2">' +
+              '<span class="font-medium text-[var(--foreground)]">' + escapeHtml(item.label) + '</span>' +
+              '<span class="flex items-center gap-2 tabular-nums" dir="ltr">' +
+                '<span class="text-[var(--muted-foreground)]">' + Math.round(item.pct) + '%</span>' +
+                '<span class="font-semibold text-[var(--foreground)]">' + formatMoney(item.amount) + '</span>' +
+              '</span>' +
+            '</div>' +
+            '<div class="w-full h-3 rounded-full bg-[var(--secondary)] overflow-hidden">' +
+              '<div class="h-full rounded-full bar-fill" style="width:' + widthPct + '%; background-color:' + item.color + '"></div>' +
+            '</div>';
+          wrap.addEventListener('click', () => {
+            activeFilter = (activeFilter === item.id) ? 'all' : item.id;
+            render();
+          });
+          barsView.appendChild(wrap);
+        });
+      }
+
+      function renderFilters() {
+        filterStrip.innerHTML = '';
+        const usedIds = new Set(state.expenses.map((e) => e.category));
+        filterStrip.appendChild(createFilterPill('all', 'الكل', null, activeFilter === 'all'));
+        CATEGORIES.forEach((cat) => {
+          if (usedIds.has(cat.id) || activeFilter === cat.id) {
+            filterStrip.appendChild(createFilterPill(cat.id, cat.label, cat.color, activeFilter === cat.id));
+          }
+        });
+      }
+
+      function createFilterPill(id, label, color, active) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border transition-colors shrink-0 cursor-pointer ' +
+          (active ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--content)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]');
+        if (color) {
+          const dot = document.createElement('span');
+          dot.className = 'w-2 h-2 rounded-full';
+          dot.style.backgroundColor = active ? 'var(--primary-foreground)' : color;
+          btn.appendChild(dot);
+        }
+        const span = document.createElement('span');
+        span.textContent = label;
+        btn.appendChild(span);
+        btn.addEventListener('click', () => { activeFilter = id; render(); });
+        return btn;
+      }
+
+      function renderList() {
+        const filtered = state.expenses
+          .filter((e) => activeFilter === 'all' || e.category === activeFilter)
+          .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        listCount.textContent = String(filtered.length);
+        clearTriggerBtn.classList.toggle('hidden', state.expenses.length === 0);
+        expenseList.innerHTML = '';
+
+        if (filtered.length === 0) {
+          listEmpty.classList.remove('hidden');
+          loadSampleBtn.classList.toggle('hidden', state.expenses.length > 0);
+          return;
+        }
+        listEmpty.classList.add('hidden');
+
+        filtered.forEach((item) => {
+          const cat = getCategory(item.category);
+          const li = document.createElement('li');
+          li.className = 'py-2.5 flex items-center justify-between gap-3';
+          li.innerHTML =
+            '<div class="flex items-center gap-2.5 min-w-0">' +
+              '<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:' + cat.color + '"></span>' +
+              '<div class="min-w-0">' +
+                '<p class="text-sm font-medium text-[var(--foreground)] truncate">' + escapeHtml(item.desc) + '</p>' +
+                '<p class="text-xs text-[var(--muted-foreground)]">' + escapeHtml(cat.label) + (item.date ? ' · ' + escapeHtml(formatDateAr(item.date)) : '') + '</p>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex items-center gap-2 shrink-0">' +
+              '<span class="text-sm font-semibold tabular-nums text-[var(--foreground)]" dir="ltr">' + formatMoney(Number(item.amount) || 0) + '</span>' +
+              '<button type="button" aria-label="حذف" data-id="' + escapeHtml(item.id) + '" class="delete-btn text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] px-2 py-1 rounded-md hover:bg-[var(--secondary)] transition-colors cursor-pointer">حذف</button>' +
+            '</div>';
+          expenseList.appendChild(li);
+        });
+
+        expenseList.querySelectorAll('.delete-btn').forEach((btn) => {
+          btn.addEventListener('click', () => deleteExpense(btn.getAttribute('data-id')));
+        });
+      }
+
+      function deleteExpense(id) {
+        const idx = state.expenses.findIndex((e) => e.id === id);
+        if (idx === -1) return;
+        const removed = state.expenses[idx];
+        lastUndo = { type: 'delete', item: removed, index: idx };
+        state.expenses.splice(idx, 1);
+        if (activeFilter !== 'all' && !state.expenses.some((e) => e.category === activeFilter)) activeFilter = 'all';
+        saveState();
+        render();
+        showToast('تم حذف «' + removed.desc + '»');
+      }
+
+      function showToast(msg) {
+        toastText.textContent = msg;
+        toast.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+          lastUndo = null;
+        }, 5500);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function render() {
+        const { total, breakdown } = computeTotals();
+        renderSummary(total);
+        renderCharts(total, breakdown);
+        renderFilters();
+        renderList();
+      }
+
+      // General Events
+      toggleManualBtn.addEventListener('click', () => {
+        const hidden = addFormCard.classList.toggle('hidden');
+        if (!hidden) {
+          addFormCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          descInput.focus();
+        }
+      });
+
+      closeFormBtn.addEventListener('click', () => addFormCard.classList.add('hidden'));
+
+      currencySelect.addEventListener('change', () => {
+        state.currency = currencySelect.value;
+        saveState();
+        render();
+      });
+
+      editBudgetBtn.addEventListener('click', () => {
+        budgetInput.value = String(state.budget);
+        budgetDisplay.classList.add('hidden');
+        budgetEditor.classList.remove('hidden');
+        budgetInput.focus();
+        budgetInput.select();
+      });
+
+      function commitBudget() {
+        const val = parseFloat(budgetInput.value);
+        if (!isNaN(val) && val >= 0) {
+          state.budget = val;
+          saveState();
+        }
+        budgetEditor.classList.add('hidden');
+        budgetDisplay.classList.remove('hidden');
+        render();
+      }
+
+      saveBudgetBtn.addEventListener('click', commitBudget);
+      budgetInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commitBudget(); }
+        else if (e.key === 'Escape') { budgetEditor.classList.add('hidden'); budgetDisplay.classList.remove('hidden'); }
+      });
+
+      expenseForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const desc = descInput.value.trim();
+        const amount = parseFloat(amountInput.value);
+        const date = dateInput.value || getTodayISO();
+        if (!desc) {
+          formError.textContent = 'اكتب وصفاً قصيراً للمصروف.';
+          formError.classList.remove('hidden');
+          return;
+        }
+        if (isNaN(amount) || amount <= 0) {
+          formError.textContent = 'أدخل مبلغاً أكبر من صفر.';
+          formError.classList.remove('hidden');
+          return;
+        }
+        formError.classList.add('hidden');
+        state.expenses.unshift({
+          id: 'e_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          desc,
+          amount,
+          category: selectedCategory,
+          date
+        });
+        descInput.value = '';
+        amountInput.value = '';
+        dateInput.value = getTodayISO();
+        activeFilter = 'all';
+        saveState();
+        render();
+      });
+
+      chartModeDonut.addEventListener('click', () => { state.chartMode = 'donut'; saveState(); render(); });
+      chartModeBars.addEventListener('click', () => { state.chartMode = 'bars'; saveState(); render(); });
+
+      clearTriggerBtn.addEventListener('click', () => clearConfirmBox.classList.remove('hidden'));
+      cancelClearBtn.addEventListener('click', () => clearConfirmBox.classList.add('hidden'));
+      confirmClearBtn.addEventListener('click', () => {
+        state.expenses = [];
+        activeFilter = 'all';
+        clearConfirmBox.classList.add('hidden');
+        saveState();
+        render();
+      });
+
+      loadSampleBtn.addEventListener('click', () => {
+        state.expenses = defaultSampleExpenses();
+        activeFilter = 'all';
+        saveState();
+        render();
+      });
+
+      undoBtn.addEventListener('click', () => {
+        if (!lastUndo) return;
+        if (lastUndo.type === 'delete') {
+          state.expenses.splice(lastUndo.index, 0, lastUndo.item);
+        } else if (lastUndo.type === 'addBatch') {
+          const idSet = new Set(lastUndo.ids);
+          state.expenses = state.expenses.filter((e) => !idSet.has(e.id));
+        }
+        lastUndo = null;
+        toast.classList.add('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        saveState();
+        render();
+      });
+
+      window.addEventListener('themechange', () => render());
+
+      initHeader();
+      renderSampleChips();
+      renderCategoryPicker();
+      render();
+    })();
+  </script>
+</body>
+</html>
